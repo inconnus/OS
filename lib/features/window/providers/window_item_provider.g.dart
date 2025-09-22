@@ -58,7 +58,7 @@ final class WindowItemProvider
   }
 }
 
-String _$windowItemHash() => r'08c8e762432da4f9b2ab91bb2708714ed544e0c3';
+String _$windowItemHash() => r'43fb56dfe62bae716cf5516b7c1ab62df432c564';
 
 final class WindowItemFamily extends $Family
     with

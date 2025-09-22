@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_portal/flutter_portal.dart';
+import 'package:os/features/dock/providers/dock_provider.dart';
 import 'package:os/features/window/models/window_data_model.dart';
 import 'package:os/features/window/models/window_item_data_model.dart';
 import 'package:os/features/window/providers/window_item_provider.dart';
@@ -31,7 +32,7 @@ class DockIcon extends ConsumerStatefulWidget {
 }
 
 class _DockIconState extends ConsumerState<DockIcon> {
-  bool _hovering = false;
+  // bool _hovering = false;
   List<WidgetImage>? _pngBytes;
   Timer? _hoverTimer;
   Future<void> _capturePng() async {
@@ -63,8 +64,9 @@ class _DockIconState extends ConsumerState<DockIcon> {
   @override
   Widget build(BuildContext context) {
     final windows = ref.watch(windowProvider);
+    final hoverName = ref.watch(dockProvider).hoverName;
     return PortalTarget(
-      visible: _hovering,
+      visible: hoverName == widget.name,
       anchor: const Aligned(
         follower: Alignment.centerLeft, // จุดยึดของ tooltip
         target: Alignment.centerRight, // จุดยึดของปุ่ม/ไอคอน
@@ -73,27 +75,41 @@ class _DockIconState extends ConsumerState<DockIcon> {
 
       closeDuration: Duration(milliseconds: 100),
       portalFollower: MouseRegion(
-        onEnter: (event) => setState(() => _hovering = true),
-        onExit: (event) => setState(() => _hovering = false),
+        onEnter: (event) => ref.read(dockProvider.notifier).setHoverName(widget.name),
+        onExit: (event) {
+          ref.read(dockProvider.notifier).clearHoverName();
+          setState(() {
+            _pngBytes = null;
+          });
+        },
         child: _pngBytes != null
             ? Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(0),
                 decoration: BoxDecoration(color: const Color.fromARGB(109, 255, 255, 255), borderRadius: BorderRadius.circular(15)),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
+                  spacing: 0,
                   children: [
                     ..._pngBytes!.map(
-                      (pngBytes) => GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _hovering = false;
-                          });
-                          ref.read(windowItemProvider(pngBytes.id).notifier).minimizeWindow();
-                        },
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(width: 150, child: Image.memory(pngBytes.pngBytes!)),
+                      (pngBytes) => ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Material(
+                          elevation: 0,
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () {
+                              ref.read(dockProvider.notifier).clearHoverName();
+                              ref.read(windowItemProvider(pngBytes.id).notifier).minimizeWindow();
+                            },
+                            onHover: (hovering) {
+                              // ตรวจสอบว่า hover หรือไม่
+                              print("Hover: $hovering");
+                            },
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(padding: const EdgeInsets.all(8), width: 150, child: Image.memory(pngBytes.pngBytes!)),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -111,18 +127,32 @@ class _DockIconState extends ConsumerState<DockIcon> {
               ),
       ),
       child: GestureDetector(
-        onTap: () => {ref.read(windowProvider.notifier).addWindow(widget.name, widget.iconKey)},
+        onTap: () {
+          _hoverTimer?.cancel();
+          final window = ref.read(windowProvider).where((w) => w.appName == widget.name);
+          if (window.isEmpty) {
+            ref.read(windowProvider.notifier).addWindow(widget.name, widget.iconKey);
+          } else {
+            ref.read(windowProvider.notifier).bringToFront(window.first.id);
+            ref.read(windowItemProvider(window.first.id).notifier).minimizeWindow();
+            ref.read(dockProvider.notifier).clearHoverName();
+            setState(() {
+              _pngBytes = null;
+            });
+          }
+        },
         child: MouseRegion(
           onEnter: (event) {
             _capturePng();
-            _hoverTimer?.cancel();
-            _hoverTimer = Timer(const Duration(milliseconds: 200), () {
-              print('hover');
-              setState(() => _hovering = true);
+            // _hoverTimer?.cancel();
+            _hoverTimer = Timer(const Duration(milliseconds: 400), () {
+              ref.read(dockProvider.notifier).setHoverName(widget.name);
             });
           },
           onExit: (event) {
-            setState(() => _hovering = false);
+            _hoverTimer?.cancel();
+            ref.read(dockProvider.notifier).clearHoverName();
+            // setState(() => _hovering = false);
             // setState(() => _pngBytes = null);
           },
           child: Stack(

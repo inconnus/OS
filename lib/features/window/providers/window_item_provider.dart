@@ -10,7 +10,7 @@ part 'window_item_provider.g.dart';
 class WindowItem extends _$WindowItem {
   @override
   WindowItemData build(String id) {
-    return WindowItemData(id: id,  x: 100, y: 100, w: 550, h: 400, globalKey: GlobalKey());
+    return WindowItemData(id: id, x: 100, y: 100, w: 550, h: 400, globalKey: GlobalKey());
   }
 
   void closeWindow() {
@@ -36,6 +36,10 @@ class WindowItem extends _$WindowItem {
     Future.delayed(Duration(milliseconds: 200), () {
       state = state.copyWith(animate: false);
     });
+  }
+
+  void resizeWindow(double? w, double? h) {
+    state = state.copyWith(w: (state.w + (w ?? 0)).clamp(500, double.infinity), h: (state.h + (h ?? 0)).clamp(300, double.infinity));
   }
 
   // void addWindow(String appName) {

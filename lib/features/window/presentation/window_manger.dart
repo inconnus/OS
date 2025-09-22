@@ -33,7 +33,7 @@ class _WindowMangerState extends ConsumerState<WindowManger> {
       height: double.infinity,
       child: Stack(
         children: windows.map((w) {
-          return WindowItem(id:w.id, iconKey: w.iconKey);
+          return WindowItem( key: Key(w.id), id: w.id, iconKey: w.iconKey);
         }).toList(),
       ),
     );
